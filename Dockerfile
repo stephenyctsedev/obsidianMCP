@@ -1,14 +1,18 @@
 # Obsidian MCP server — small, single-process Node image.
-FROM node:20-alpine
+# Node 24 LTS (supported to 2028-04). Node 20 reached end of life and no longer
+# gets security fixes. The floating `24-alpine` tag picks up new 24.x patch
+# releases each time the image is rebuilt (the workflow builds with --pull).
+FROM node:24-alpine
 
 # git is used for the optional local version-history feature.
 RUN apk add --no-cache git
 
 WORKDIR /app
 
-# Install production deps first for better layer caching.
-COPY package.json ./
-RUN npm install --omit=dev --no-audit --no-fund
+# Install production deps first for better layer caching. `npm ci` installs
+# exactly what package-lock.json pins, so every build gets the same versions.
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
 # App source.
 COPY server.js vault.js git.js oauth.js bases.js ./
